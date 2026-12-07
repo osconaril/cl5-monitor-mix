@@ -13,3 +13,4 @@ crates/desktop/resources/web/*
 !/.claude/settings.json
 !/.claude/hooks/
 !/.claude/hooks/**
+cl5-monitor-mix.sqlite
