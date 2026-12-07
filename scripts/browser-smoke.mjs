@@ -104,7 +104,7 @@ try {
     await sleep(250);
     const admin = await command(ws, 'Runtime.evaluate', { expression: 'JSON.stringify({scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), width: innerWidth, text: document.body.innerText})', returnByValue: true });
     const page = JSON.parse(admin.result.value);
-    if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser')) throw new Error(`Admin phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
+    if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser') || !page.text.includes('device') || page.text.includes('phone connected')) throw new Error(`Admin phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
   }
   await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Performer view').click()");
   await expectBrowser("document.body.innerText.includes('Browser’s in-ear mix') && document.body.innerText.includes('Mix 1') && document.body.innerText.includes('Admin view')", 'Admin performer view was unavailable or missing its assigned mix');
