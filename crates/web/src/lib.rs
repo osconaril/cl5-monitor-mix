@@ -522,6 +522,7 @@ struct AdminPortalProps {
 #[function_component(AdminPortal)]
 fn admin_portal(props: &AdminPortalProps) -> Html {
     let overview = use_state(|| None::<AdminOverview>);
+    let performer_view = use_state(|| false);
     {
         let overview = overview.clone();
         use_effect_with((), move |_| {
@@ -541,9 +542,26 @@ fn admin_portal(props: &AdminPortalProps) -> Html {
     let Some(overview) = &*overview else {
         return html! { <p role="status">{"Loading admin portal…"}</p> };
     };
+    if *performer_view {
+        let show_admin = {
+            let performer_view = performer_view.clone();
+            Callback::from(move |_| performer_view.set(false))
+        };
+        return html! {
+            <>
+                <button class="view-toggle" onclick={show_admin}>{"Admin view"}</button>
+                <LiveConsole><performer::Performer user={props.user.clone()} /></LiveConsole>
+            </>
+        };
+    }
+    let show_performer = {
+        let performer_view = performer_view.clone();
+        Callback::from(move |_| performer_view.set(true))
+    };
     html! {
         <>
             <LiveConsole><SoloRecovery /></LiveConsole>
+            <button class="view-toggle" onclick={show_performer}>{"Performer view"}</button>
             <p class="listening" role="status">{format!("CL5 Monitor Mix listening on http://{}", overview.listen_address.as_deref().map(str::to_owned).filter(|address| !address.is_empty()).unwrap_or_else(browser_host))}</p>
             <h1>{"Users"}</h1>
             <p>{format!("Signed in as {}. Console {} at {} · {} phone{} connected.", props.user.name, if overview.console.connected { "connected" } else { "disconnected" }, overview.console.address, overview.console.phones_connected, if overview.console.phones_connected == 1 { "" } else { "s" })}</p>
