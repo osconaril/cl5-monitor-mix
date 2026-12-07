@@ -78,8 +78,10 @@ try {
   }
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/signin', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Browser&passcode=1234'})", awaitPromise: true });
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/api/admin/users', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Delete+Me&role=performer&passcode=1234'})", awaitPromise: true });
+  await command(ws, 'Runtime.evaluate', { expression: "fetch('/api/admin/users/Browser/mixes', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'mixes=1'})", awaitPromise: true });
   await command(ws, 'Page.navigate', { url: `http://127.0.0.1:${port}/` });
   await sleep(250);
+  await expectBrowser("[...document.querySelectorAll('.user-card h3')].some(heading => heading.textContent === 'Delete Me')", 'Admin user list did not load');
   const deleteAction = action => `(() => { const card = [...document.querySelectorAll('.user-card')].find(card => card.querySelector('h3')?.textContent === 'Delete Me'); const button = [...(card?.querySelectorAll('button') ?? [])].find(button => button.textContent === '${action}'); if (!button) return false; button.click(); return true; })()`;
   const requestedDelete = await command(ws, 'Runtime.evaluate', { expression: deleteAction('Delete user'), returnByValue: true });
   if (!requestedDelete.result.value) throw new Error('Delete confirmation test user or initial action was missing.');
@@ -104,6 +106,10 @@ try {
     const page = JSON.parse(admin.result.value);
     if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser')) throw new Error(`Admin phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
   }
+  await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Performer view').click()");
+  await expectBrowser("document.body.innerText.includes('Browser’s in-ear mix') && document.body.innerText.includes('Mix 1') && document.body.innerText.includes('Admin view')", 'Admin performer view was unavailable or missing its assigned mix');
+  await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Admin view').click()");
+  await expectBrowser("document.body.innerText.includes('Users') && document.body.innerText.includes('Performer view')", 'Admin view could not be restored');
 
   // Performer controls exercise the real HTTP/WebSocket bridge and fake RCP
   // console, never a production host or database.
