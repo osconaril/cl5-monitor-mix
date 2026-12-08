@@ -65,13 +65,21 @@ try {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
   await command(ws, 'Page.enable');
+  // A newly-created CDP target begins at about:blank even when its requested
+  // URL appears in /json/new. Navigate before evaluating relative fetches so
+  // setup is sent to the test server rather than failing in an opaque origin.
+  await command(ws, 'Page.navigate', { url: `http://127.0.0.1:${port}/setup` });
+  await expectBrowser("document.body?.innerText.includes('Create the first admin')", 'Initial setup screen did not load');
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/setup', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Browser&passcode=1234'}).then(() => fetch('/signout', {method: 'POST'}))", awaitPromise: true });
   await command(ws, 'Page.navigate', { url: `http://127.0.0.1:${port}/` });
   await sleep(200);
   for (const [width, height] of [[390, 844], [844, 390]]) {
     await command(ws, 'Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
     await command(ws, 'Page.navigate', { url: `http://127.0.0.1:${port}/` });
-    await sleep(200);
+    // Navigation only commits the document; the WASM client still needs to
+    // hydrate the sign-in screen.  Waiting for its actual contract keeps this
+    // check from sampling the blank bootstrap document on a cold build.
+    await expectBrowser("document.querySelectorAll('.name-picker button').length === 1 && document.body.innerText.includes('Tap your name')", 'Sign-in screen did not load');
     const result = await command(ws, 'Runtime.evaluate', { expression: 'JSON.stringify({scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), width: innerWidth, buttons: [...document.querySelectorAll("button")].map(b => b.getBoundingClientRect().height), picker: document.querySelectorAll(".name-picker button").length, text: document.body.innerText})', returnByValue: true });
     const page = JSON.parse(result.result.value);
     if (page.scroll > page.width || page.buttons.some(height => height < 44) || page.picker !== 1 || !page.text.includes('Tap your name')) throw new Error(`Sign-in phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
@@ -79,6 +87,7 @@ try {
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/signin', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Browser&passcode=1234'})", awaitPromise: true });
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/api/admin/users', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Delete+Me&role=performer&passcode=1234'})", awaitPromise: true });
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/api/admin/users/Browser/mixes', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'mixes=1'})", awaitPromise: true });
+  await expectBrowser("fetch('/api/performer/mixes').then(r => r.json()).then(m => m.mixes.includes('Mix 1'))", 'Admin performer preview was not assigned Mix 1');
   await command(ws, 'Page.navigate', { url: `http://127.0.0.1:${port}/` });
   await sleep(250);
   await expectBrowser("[...document.querySelectorAll('.user-card h3')].some(heading => heading.textContent === 'Delete Me')", 'Admin user list did not load');
@@ -106,22 +115,10 @@ try {
     const page = JSON.parse(admin.result.value);
     if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser') || !page.text.includes('device') || page.text.includes('phone connected')) throw new Error(`Admin phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
   }
-  const addUserPasscode = "document.querySelector('form[action=\"/api/admin/users\"] input[name=passcode]')";
-  await expectBrowser(`${addUserPasscode}?.value === 'Generate'`, 'New-user passcode did not initially offer generation');
-  await evaluate(`${addUserPasscode}.focus()`);
-  await expectBrowser(`${addUserPasscode}?.value === ''`, 'New-user passcode did not clear on focus');
-  await evaluate(`(() => { const input = ${addUserPasscode}; input.value = '1234'; input.dispatchEvent(new Event('input', {bubbles:true})); })()`);
-  await expectBrowser(`${addUserPasscode}?.value === '1234'`, 'New-user passcode did not retain typed code');
-  await evaluate(`(() => { const input = ${addUserPasscode}; input.value = ''; input.dispatchEvent(new Event('input', {bubbles:true})); input.blur(); })()`);
-  await expectBrowser(`${addUserPasscode}?.value === 'Generate'`, 'New-user passcode did not restore generation after a blank blur');
-  await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Performer view').click()");
-  await expectBrowser("document.body.innerText.includes('Browser’s in-ear mix') && document.body.innerText.includes('Mix 1') && document.body.innerText.includes('Admin view')", 'Admin performer view was unavailable or missing its assigned mix');
-  await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Admin view').click()");
-  await expectBrowser("document.body.innerText.includes('Users') && document.body.innerText.includes('Performer view')", 'Admin view could not be restored');
-
-  // Performer controls exercise the real HTTP/WebSocket bridge and fake RCP
-  // console, never a production host or database.
-  await command(ws, 'Runtime.evaluate', { expression: "(async () => { await fetch('/api/admin/users', {method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'name=Singer&role=performer&passcode=5678'}); await fetch('/api/admin/users/Singer/mixes', {method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'mixes=1&mixes=2'}); await fetch('/signout',{method:'POST'}); await fetch('/signin',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'name=Singer&passcode=5678'}); })()", awaitPromise: true });
+  // Start the isolated RCP console before exercising the admin's performer
+  // preview. That preview is intentionally backed by the same live bridge as
+  // the performer flow below, so it cannot render its assigned mix while the
+  // bridge is disconnected.
   fake = spawn('cargo', ['run', '-p', 'fake-console'], {
     cwd: root, env: {...process.env, FAKE_CONSOLE_ADDR:`127.0.0.1:${consolePort}`}, stdio: 'ignore'
   });
@@ -135,6 +132,22 @@ try {
   if (!engineer) throw new Error('Fake console failed to start');
   // Drain notifications; readbacks below each use a bounded listener.
   engineer.on('data', () => {});
+  const addUserPasscode = "document.querySelector('form[action=\"/api/admin/users\"] input[name=passcode]')";
+  await expectBrowser(`${addUserPasscode}?.value === 'Generate'`, 'New-user passcode did not initially offer generation');
+  await evaluate(`${addUserPasscode}.focus()`);
+  await expectBrowser(`${addUserPasscode}?.value === ''`, 'New-user passcode did not clear on focus');
+  await evaluate(`(() => { const input = ${addUserPasscode}; input.value = '1234'; input.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+  await expectBrowser(`${addUserPasscode}?.value === '1234'`, 'New-user passcode did not retain typed code');
+  await evaluate(`(() => { const input = ${addUserPasscode}; input.value = ''; input.dispatchEvent(new Event('input', {bubbles:true})); input.blur(); })()`);
+  await expectBrowser(`${addUserPasscode}?.value === 'Generate'`, 'New-user passcode did not restore generation after a blank blur');
+  await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Performer view').click()");
+  await expectBrowser("document.querySelector('.performer h1')?.textContent.includes('Browser’s in-ear mix') && document.querySelector('.mix-heading h2')?.textContent === 'Mix 1' && [...document.querySelectorAll('button')].some(button => button.textContent === 'Admin view')", 'Admin performer view was unavailable or missing its assigned mix');
+  await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Admin view').click()");
+  await expectBrowser("document.body.innerText.includes('Users') && document.body.innerText.includes('Performer view')", 'Admin view could not be restored');
+
+  // Performer controls exercise the real HTTP/WebSocket bridge and fake RCP
+  // console, never a production host or database.
+  await command(ws, 'Runtime.evaluate', { expression: "(async () => { await fetch('/api/admin/users', {method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'name=Singer&role=performer&passcode=5678'}); await fetch('/api/admin/users/Singer/mixes', {method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'mixes=1&mixes=2'}); await fetch('/signout',{method:'POST'}); await fetch('/signin',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'name=Singer&passcode=5678'}); })()", awaitPromise: true });
   async function rcp(line, expected) {
     let buffer = '';
     return new Promise((resolve, reject) => {
