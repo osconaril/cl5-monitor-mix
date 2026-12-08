@@ -106,6 +106,14 @@ try {
     const page = JSON.parse(admin.result.value);
     if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser') || !page.text.includes('device') || page.text.includes('phone connected')) throw new Error(`Admin phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
   }
+  const addUserPasscode = "document.querySelector('form[action=\"/api/admin/users\"] input[name=passcode]')";
+  await expectBrowser(`${addUserPasscode}?.value === 'Generate'`, 'New-user passcode did not initially offer generation');
+  await evaluate(`${addUserPasscode}.focus()`);
+  await expectBrowser(`${addUserPasscode}?.value === ''`, 'New-user passcode did not clear on focus');
+  await evaluate(`(() => { const input = ${addUserPasscode}; input.value = '1234'; input.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+  await expectBrowser(`${addUserPasscode}?.value === '1234'`, 'New-user passcode did not retain typed code');
+  await evaluate(`(() => { const input = ${addUserPasscode}; input.value = ''; input.dispatchEvent(new Event('input', {bubbles:true})); input.blur(); })()`);
+  await expectBrowser(`${addUserPasscode}?.value === 'Generate'`, 'New-user passcode did not restore generation after a blank blur');
   await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Performer view').click()");
   await expectBrowser("document.body.innerText.includes('Browser’s in-ear mix') && document.body.innerText.includes('Mix 1') && document.body.innerText.includes('Admin view')", 'Admin performer view was unavailable or missing its assigned mix');
   await evaluate("[...document.querySelectorAll('button')].find(button => button.textContent === 'Admin view').click()");

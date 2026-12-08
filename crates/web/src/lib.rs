@@ -523,6 +523,7 @@ struct AdminPortalProps {
 fn admin_portal(props: &AdminPortalProps) -> Html {
     let overview = use_state(|| None::<AdminOverview>);
     let performer_view = use_state(|| false);
+    let new_user_passcode = use_state(|| "Generate".to_owned());
     {
         let overview = overview.clone();
         use_effect_with((), move |_| {
@@ -558,6 +559,30 @@ fn admin_portal(props: &AdminPortalProps) -> Html {
         let performer_view = performer_view.clone();
         Callback::from(move |_| performer_view.set(true))
     };
+    let clear_generated_passcode = {
+        let new_user_passcode = new_user_passcode.clone();
+        Callback::from(move |_| {
+            if *new_user_passcode == "Generate" {
+                new_user_passcode.set(String::new());
+            }
+        })
+    };
+    let update_new_user_passcode = {
+        let new_user_passcode = new_user_passcode.clone();
+        Callback::from(move |event: InputEvent| {
+            let input: web_sys::HtmlInputElement = event.target_unchecked_into();
+            new_user_passcode.set(input.value());
+        })
+    };
+    let restore_generated_passcode = {
+        let new_user_passcode = new_user_passcode.clone();
+        Callback::from(move |event: FocusEvent| {
+            let input: web_sys::HtmlInputElement = event.target_unchecked_into();
+            if input.value().trim().is_empty() {
+                new_user_passcode.set("Generate".to_owned());
+            }
+        })
+    };
     html! {
         <>
             <LiveConsole><SoloRecovery /></LiveConsole>
@@ -565,7 +590,7 @@ fn admin_portal(props: &AdminPortalProps) -> Html {
             <p class="listening" role="status">{format!("CL5 Monitor Mix listening on http://{}", overview.listen_address.as_deref().map(str::to_owned).filter(|address| !address.is_empty()).unwrap_or_else(browser_host))}</p>
             <h1>{"Users"}</h1>
             <p>{format!("Signed in as {}. Console {} at {} · {} device{} connected.", props.user.name, if overview.console.connected { "connected" } else { "disconnected" }, overview.console.address, overview.console.phones_connected, if overview.console.phones_connected == 1 { "" } else { "s" })}</p>
-            <section class="panel"><h2>{"Add user"}</h2><form method="post" action="/api/admin/users"><label>{"Name"}<input name="name" required=true /></label><label>{"Role"}<select name="role"><option value="performer">{"Performer"}</option><option value="admin">{"Admin"}</option></select></label><label>{"4-digit passcode"}<input name="passcode" value="Generate" pattern="([0-9]{4}|Generate)" required=true /></label><button>{"Add user"}</button></form></section>
+            <section class="panel"><h2>{"Add user"}</h2><form method="post" action="/api/admin/users"><label>{"Name"}<input name="name" required=true /></label><label>{"Role"}<select name="role"><option value="performer">{"Performer"}</option><option value="admin">{"Admin"}</option></select></label><label>{"4-digit passcode"}<input name="passcode" value={(*new_user_passcode).clone()} pattern="([0-9]{4}|Generate)" required=true onfocus={clear_generated_passcode} oninput={update_new_user_passcode} onblur={restore_generated_passcode} /></label><button>{"Add user"}</button></form></section>
             <section class="users"><h2>{"Saved users"}</h2>{for overview.users.iter().cloned().map(|user| html! { <UserCard {user} mix_labels={overview.console.mix_labels.clone()} /> })}</section>
             <section class="panel"><h2>{"History"}</h2><ul class="history">{for overview.history.iter().map(|row| html! { <li><strong>{&row.who}</strong>{": "}{&row.what}<small>{format!(" · {}", row.when)}</small></li> })}</ul></section>
             <form method="post" action="/signout"><button>{"Sign out"}</button></form>
