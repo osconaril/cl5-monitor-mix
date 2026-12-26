@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs against a real Chromium instance so phone layout regressions are caught
+// Runs against a real Chromium instance so device layout regressions are caught
 // without adding a JavaScript package dependency to this Rust workspace.
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -82,7 +82,7 @@ try {
     await expectBrowser("document.querySelectorAll('.name-picker button').length === 1 && document.body.innerText.includes('Tap your name')", 'Sign-in screen did not load');
     const result = await command(ws, 'Runtime.evaluate', { expression: 'JSON.stringify({scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), width: innerWidth, buttons: [...document.querySelectorAll("button")].map(b => b.getBoundingClientRect().height), picker: document.querySelectorAll(".name-picker button").length, text: document.body.innerText})', returnByValue: true });
     const page = JSON.parse(result.result.value);
-    if (page.scroll > page.width || page.buttons.some(height => height < 44) || page.picker !== 1 || !page.text.includes('Tap your name')) throw new Error(`Sign-in phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
+    if (page.scroll > page.width || page.buttons.some(height => height < 44) || page.picker !== 1 || !page.text.includes('Tap your name')) throw new Error(`Sign-in device layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
   }
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/signin', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Browser&passcode=1234'})", awaitPromise: true });
   await command(ws, 'Runtime.evaluate', { expression: "fetch('/api/admin/users', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'}, body: 'name=Delete+Me&role=performer&passcode=1234'})", awaitPromise: true });
@@ -113,7 +113,7 @@ try {
     await sleep(250);
     const admin = await command(ws, 'Runtime.evaluate', { expression: 'JSON.stringify({scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), width: innerWidth, text: document.body.innerText})', returnByValue: true });
     const page = JSON.parse(admin.result.value);
-    if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser') || !page.text.includes('device') || page.text.includes('phone connected')) throw new Error(`Admin phone layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
+    if (page.scroll > page.width || !page.text.includes('Users') || !page.text.includes('Console disconnected') || !page.text.includes('Browser') || !page.text.includes('device') || page.text.includes('device connected')) throw new Error(`Admin device layout failed at ${width}x${height}: ${JSON.stringify(page)}`);
   }
   // Start the isolated RCP console before exercising the admin's performer
   // preview. That preview is intentionally backed by the same live bridge as

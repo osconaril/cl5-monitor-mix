@@ -1,10 +1,10 @@
 //! Mix-local solo bookkeeping. Only the bridge worker owns this state, so
-//! console readback, scene recalls and phone requests are handled in order.
+//! console readback, scene recalls and device requests are handled in order.
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
 use serde::Serialize;
 
-use crate::console::LEVEL;
+use crate::console::constants::LEVEL;
 
 pub const OFF: i16 = -32768;
 
@@ -24,7 +24,7 @@ struct ActiveSolo {
 pub struct Solos {
     active: HashMap<u8, ActiveSolo>,
     // A console echoes our own writes. Those echoes must not replace the
-    // pre-solo level with Off; other values are engineer/phone changes.
+    // pre-solo level with Off; other values are engineer/device changes.
     expected: HashMap<(u8, u8), VecDeque<i16>>,
     // Restore writes are deliberately retained across a dropped reconnect. A
     // generic RCP `OK` is the acknowledgement for one restore command.

@@ -1,8 +1,8 @@
 # CL5 Monitor Mix
 
-Personal monitor mixing for a Yamaha CL5 from any phone on the stage network.
+Personal monitor mixing for a Yamaha CL5 from any device on the stage network.
 
-The console allows only a limited number of connected mixing devices. This app connects to the console **once**, as a single client, and shares control with any number of phones and tablets through a small web server on the local network.
+The console allows only a limited number of connected mixing devices. This app connects to the console **once**, as a single client, and shares control with any number of devices and tablets through a small web server on the local network.
 
 ## Parts
 
@@ -24,7 +24,7 @@ node scripts/browser-smoke.mjs
 
 ## Web application
 
-The phone UI is a Yew WebAssembly application. **Trunk builds it, not Cargo** —
+The device UI is a Yew WebAssembly application. **Trunk builds it, not Cargo** —
 `cargo build` and `cargo run` never recompile the wasm that the server serves.
 After changing anything under `crates/web`, rebuild it with Trunk before
 (re)starting the app, and hard-refresh the page so the browser drops its cached
@@ -67,6 +67,6 @@ places it where Tauri's `externalBin` configuration expects it. Tauri copies
 that sidecar alongside the desktop executable in a packaged application, so the
 app can start its server without a separately installed binary.
 
-For the full phone-size smoke check, run `node scripts/browser-smoke.mjs`; it
+For the full device-size smoke check, run `node scripts/browser-smoke.mjs`; it
 builds the Yew app into an isolated temporary directory before starting the
 server.

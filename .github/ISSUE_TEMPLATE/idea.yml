@@ -20,7 +20,7 @@ body:
       label: Who uses it?
       multiple: true
       options:
-        - A performer, on their phone
+        - A performer, on their device
         - The admin or sound engineer
         - Everyone
     validations:

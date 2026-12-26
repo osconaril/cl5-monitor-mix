@@ -55,7 +55,7 @@ fn solo_notice_text(notice: &str) -> &str {
 }
 
 /// Native range positions are dB, with one extra position for Off. Keep an
-/// engineer's fractional value intact until a deliberate phone movement.
+/// engineer's fractional value intact until a deliberate device movement.
 fn snap_level(wire: i16, position: f64) -> Option<String> {
     if !position.is_finite() {
         return None;
@@ -949,7 +949,7 @@ mod tests {
     }
 
     #[test]
-    fn phone_steps_cover_the_full_console_range_and_off() {
+    fn device_steps_cover_the_full_console_range_and_off() {
         for db in -138i16..=10 {
             assert_eq!(
                 snap_level(db * 100, f64::from(db) - 0.6),

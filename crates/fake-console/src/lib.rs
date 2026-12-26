@@ -139,7 +139,7 @@ impl FakeConsole {
     }
 
     /// Test-only stand-in for an engineer recalling a scene on the desk.
-    /// Phones never receive a scene-recall command path.
+    /// devices never receive a scene-recall command path.
     pub async fn recall_scene(&self, number: u16) -> Result<(), &'static str> {
         if self.state.lock().await.scenes.contains_key(&number) {
             let _ = self.recall(number).await;
@@ -367,7 +367,7 @@ fn set_value_is_valid(path: &str, value: &str) -> bool {
         "MIXER:Current/InCh/ToMix/Pan" => {
             value.parse::<i32>().is_ok_and(|v| (-63..=63).contains(&v))
         }
-        // Test-only engineer configuration; the phone never writes mix roles.
+        // Test-only engineer configuration; the device never writes mix roles.
         "MIXER:Current/Mix/Role" => matches!(value, "\"Mono\"" | "\"StereoL\"" | "\"StereoR\""),
         // CL/QL labels carry named strings, not numeric color codes.
         "MIXER:Current/InCh/Label/Color" => matches!(

@@ -71,7 +71,7 @@ never writes a console command. Physical-console verification remains CL5-8.
 
 The CL/QL parameter capture above separates `Mix/Role` (string, default Mono)
 from `Mix/BusType` (string, default VARI), and records send pan as -63..63.
-The bridge reads Role and only accepts phone pan with explicit StereoL or
+The bridge reads Role and only accepts device pan with explicit StereoL or
 StereoR readback; missing/unknown roles fail closed. It rechecks before flushing
 queued pan writes. The UI hides pan for other roles and retains console pan
 readback as its displayed value. Pan remains left/right in either orientation.

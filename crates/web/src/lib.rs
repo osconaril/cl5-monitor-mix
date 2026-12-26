@@ -60,7 +60,7 @@ struct ConsoleStatus {
     scene_number: Option<u16>,
     scene_name: Option<String>,
     mix_labels: Vec<String>,
-    phones_connected: usize,
+    devices_connected: usize,
 }
 
 // ============================================================================================== //
@@ -589,7 +589,7 @@ fn admin_portal(props: &AdminPortalProps) -> Html {
             <button class="view-toggle" onclick={show_performer}>{"Performer view"}</button>
             <p class="listening" role="status">{format!("CL5 Monitor Mix listening on http://{}", overview.listen_address.as_deref().map(str::to_owned).filter(|address| !address.is_empty()).unwrap_or_else(browser_host))}</p>
             <h1>{"Users"}</h1>
-            <p>{format!("Signed in as {}. Console {} at {} · {} device{} connected.", props.user.name, if overview.console.connected { "connected" } else { "disconnected" }, overview.console.address, overview.console.phones_connected, if overview.console.phones_connected == 1 { "" } else { "s" })}</p>
+            <p>{format!("Signed in as {}. Console {} at {} · {} device{} connected.", props.user.name, if overview.console.connected { "connected" } else { "disconnected" }, overview.console.address, overview.console.devices_connected, if overview.console.devices_connected == 1 { "" } else { "s" })}</p>
             <section class="panel"><h2>{"Add user"}</h2><form method="post" action="/api/admin/users"><label>{"Name"}<input name="name" required=true /></label><label>{"Role"}<select name="role"><option value="performer">{"Performer"}</option><option value="admin">{"Admin"}</option></select></label><label>{"4-digit passcode"}<input name="passcode" value={(*new_user_passcode).clone()} pattern="([0-9]{4}|Generate)" required=true onfocus={clear_generated_passcode} oninput={update_new_user_passcode} onblur={restore_generated_passcode} /></label><button>{"Add user"}</button></form></section>
             <section class="users"><h2>{"Saved users"}</h2>{for overview.users.iter().cloned().map(|user| html! { <UserCard {user} mix_labels={overview.console.mix_labels.clone()} /> })}</section>
             <section class="panel"><h2>{"History"}</h2><ul class="history">{for overview.history.iter().map(|row| html! { <li><strong>{&row.who}</strong>{": "}{&row.what}<small>{format!(" · {}", row.when)}</small></li> })}</ul></section>
